@@ -63,5 +63,6 @@ void main() {
     expect(find.text('Professeurs'), findsOneWidget);
     expect(find.text('Modules'), findsOneWidget);
     expect(find.text('Notes'), findsOneWidget);
+    expect(find.text('Administrateurs'), findsOneWidget);
   });
 }

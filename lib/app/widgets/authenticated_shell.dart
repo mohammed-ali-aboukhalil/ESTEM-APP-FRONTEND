@@ -26,8 +26,8 @@ class AuthenticatedShell extends StatelessWidget {
       context: context,
       showDragHandle: true,
       builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+        child: ListView(
+          shrinkWrap: true,
           children: [
             _MoreMenuItem(
               icon: Icons.account_tree_outlined,
@@ -50,6 +50,11 @@ class AuthenticatedShell extends StatelessWidget {
               icon: Icons.grade_outlined,
               label: 'Notes',
               onTap: () => _openRoute(context, sheetContext, AppRoutes.notes),
+            ),
+            _MoreMenuItem(
+              icon: Icons.admin_panel_settings_outlined,
+              label: 'Administrateurs',
+              onTap: () => _openRoute(context, sheetContext, AppRoutes.admins),
             ),
             const Divider(height: 1),
             _MoreMenuItem(

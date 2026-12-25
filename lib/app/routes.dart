@@ -1,6 +1,8 @@
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../features/admins/data/admin_repository.dart';
+import '../features/admins/presentation/admin_controller.dart';
 import '../features/auth/presentation/auth_controller.dart';
 import '../features/auth/presentation/session_gate_screen.dart';
 import '../features/dashboard/data/dashboard_repository.dart';
@@ -17,6 +19,7 @@ import '../features/students/data/student_repository.dart';
 import '../features/students/presentation/student_controller.dart';
 import '../services/api_service.dart';
 import '../screens/dashboard_screen.dart';
+import '../screens/admins_screen.dart';
 import '../screens/filieres_screen.dart';
 import '../screens/login_screen.dart';
 import '../screens/modules_screen.dart';
@@ -34,6 +37,7 @@ abstract final class AppRoutes {
   static const professors = '/professeurs';
   static const modules = '/modules';
   static const notes = '/notes';
+  static const admins = '/admins';
 }
 
 GoRouter createAppRouter(AuthController authController) {
@@ -144,6 +148,15 @@ GoRouter createAppRouter(AuthController authController) {
                 ),
               ),
               child: const NotesScreen(),
+            ),
+          ),
+          GoRoute(
+            path: AppRoutes.admins,
+            builder: (context, state) => ChangeNotifierProvider(
+              create: (_) => AdminController(
+                repository: AdminRepository(apiClient: ApiService.apiClient),
+              ),
+              child: const AdminsScreen(),
             ),
           ),
         ],

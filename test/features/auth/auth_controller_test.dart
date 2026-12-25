@@ -120,6 +120,12 @@ void main() {
 
     expect(find.text('Espace Administration'), findsOneWidget);
     expect(find.text('Gestion des Étudiants'), findsNothing);
+
+    router.go(AppRoutes.admins);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Espace Administration'), findsOneWidget);
+    expect(find.text('Administrateurs'), findsNothing);
   });
 
   test('restoration errors do not mark a session authenticated', () async {
