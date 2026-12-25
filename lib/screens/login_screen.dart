@@ -60,20 +60,20 @@ class _LoginScreenState extends State<LoginScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      Icons.admin_panel_settings,
+                      Icons.school_outlined,
                       size: 72,
                       color: Theme.of(context).colorScheme.primary,
                     ),
                     const SizedBox(height: 12),
                     const Text(
-                      "Espace Administration",
+                      "Espace ESTEM",
                       style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
                     const Text(
-                      "Accès réservé à l'administrateur",
+                      "Connectez-vous avec votre compte utilisateur",
                       style: TextStyle(color: Colors.grey),
                     ),
                     const SizedBox(height: 24),

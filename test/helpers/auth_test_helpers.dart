@@ -23,6 +23,54 @@ class MemoryTokenStore implements TokenStore {
   }
 }
 
+Map<String, dynamic> makeTestProfile(String role) => switch (role) {
+  'ADMIN' => {
+    'idAdmin': 12,
+    'username': 'admin.estem',
+    'nom': 'El Amrani',
+    'prenom': 'Salma',
+    'email': 'salma@example.test',
+    'role': role,
+  },
+  'PROFESSEUR' => {
+    'idProfesseur': 34,
+    'username': 'prof.bennani',
+    'nom': 'Bennani',
+    'prenom': 'Youssef',
+    'email': 'youssef@example.test',
+    'specialite': 'Informatique',
+    'role': role,
+  },
+  'STUDENT' => {
+    'idStudent': 87,
+    'username': 'etudiant.alaoui',
+    'firstNameStudent': 'Meryem',
+    'lastNameStudent': 'Alaoui',
+    'emailStudent': 'meryem@example.test',
+    'filiere': {
+      'idFiliere': 4,
+      'codeFiliere': 'SDDI',
+      'nomFiliere': 'Sciences de Données',
+    },
+    'role': role,
+  },
+  _ => {'role': role},
+};
+
+Map<String, dynamic> makeTestLoginResponse({
+  String role = 'ADMIN',
+  String token = 'header.payload.signature',
+}) => {
+  'success': true,
+  'idUser': 7,
+  'username': 'login.username',
+  'nomComplet': 'Login Name',
+  'role': role,
+  'accessToken': token,
+  'tokenType': 'Bearer',
+  'expiresIn': 1800,
+};
+
 String makeTestJwt({
   String username = 'admin',
   int userId = 1,

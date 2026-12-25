@@ -6,6 +6,7 @@ import 'package:http/testing.dart';
 import 'package:estem_admin_app/core/network/api_client.dart';
 import 'package:estem_admin_app/core/network/api_exceptions.dart';
 import 'package:estem_admin_app/features/auth/data/auth_repository.dart';
+import 'package:estem_admin_app/features/auth/models/user_session.dart';
 
 import '../../helpers/auth_test_helpers.dart';
 
@@ -18,56 +19,83 @@ http.Response _jsonResponse(Object body, {int statusCode = 200}) {
 }
 
 void main() {
+  test('student session accepts a profile without a filière', () {
+    final profile = makeTestProfile('STUDENT')..['filiere'] = null;
+
+    final session = UserSession.fromProfileJson(
+      profile,
+      accessToken: 'student.jwt',
+    );
+
+    expect(session.filiere, isNull);
+  });
+
   group('AuthRepository.login', () {
-    test('accepts ADMIN and stores only the access token', () async {
-      const token = 'header.payload.signature';
-      final tokenStore = MemoryTokenStore('old.token.value');
-      final client = MockClient((request) async {
-        expect(request.method, 'POST');
-        expect(request.url.path, '/auth/login');
-        expect(jsonDecode(request.body), {
-          'username': 'admin',
-          'password': 'secret',
-        });
-        expect(
-          request.headers.keys.any(
-            (key) => key.toLowerCase() == 'authorization',
-          ),
-          isFalse,
-        );
-        return _jsonResponse({
-          'success': true,
-          'idUser': 7,
-          'username': 'admin',
-          'nomComplet': 'Administrateur',
-          'role': 'ADMIN',
-          'accessToken': token,
-          'tokenType': 'Bearer',
-          'expiresIn': 1800,
-        });
-      });
-      final apiClient = ApiClient(httpClient: client);
-      addTearDown(apiClient.close);
-      final repository = AuthRepository(
-        apiClient: apiClient,
-        tokenStore: tokenStore,
+    for (final role in ['ADMIN', 'PROFESSEUR', 'STUDENT']) {
+      test(
+        'authenticates $role using the profile returned by /auth/me',
+        () async {
+          const token = 'header.payload.signature';
+          final tokenStore = MemoryTokenStore();
+          final client = MockClient((request) async {
+            if (request.method == 'POST') {
+              expect(request.url.path, '/auth/login');
+              expect(jsonDecode(request.body), {
+                'username': 'login.username',
+                'password': 'secret',
+              });
+              expect(
+                request.headers.keys.any(
+                  (key) => key.toLowerCase() == 'authorization',
+                ),
+                isFalse,
+              );
+              return _jsonResponse(makeTestLoginResponse(role: role));
+            }
+
+            expect(request.method, 'GET');
+            expect(request.url.path, '/auth/me');
+            expect(request.headers['Authorization'], 'Bearer $token');
+            return _jsonResponse(makeTestProfile(role));
+          });
+          final apiClient = ApiClient(
+            httpClient: client,
+            tokenProvider: tokenStore.readToken,
+          );
+          addTearDown(apiClient.close);
+          final repository = AuthRepository(
+            apiClient: apiClient,
+            tokenStore: tokenStore,
+          );
+
+          final user = await repository.login('login.username', 'secret');
+
+          expect(user, isA<UserSession>());
+          expect(user.role, role);
+          expect(user.accessToken, token);
+          expect(user.username, isNot('login.username'));
+          expect(tokenStore.token, token);
+          if (role == 'ADMIN') {
+            expect(user.idUser, 12);
+            expect(user.nomComplet, 'Salma El Amrani');
+          } else if (role == 'PROFESSEUR') {
+            expect(user.idUser, 34);
+            expect(user.nomComplet, 'Youssef Bennani');
+          } else {
+            expect(user.idUser, 87);
+            expect(user.nomComplet, 'Meryem Alaoui');
+            expect(user.filiere?.codeFiliere, 'SDDI');
+            expect(user.filiere?.nomFiliere, 'Sciences de Données');
+          }
+        },
       );
+    }
 
-      final user = await repository.login('admin', 'secret');
-
-      expect(user.idUser, 7);
-      expect(user.username, 'admin');
-      expect(user.nomComplet, 'Administrateur');
-      expect(user.role, 'ADMIN');
-      expect(tokenStore.token, token);
-    });
-
-    test('rejects invalid credentials', () async {
+    test('rejects invalid credentials without storing a token', () async {
       final tokenStore = MemoryTokenStore();
       final apiClient = ApiClient(
         httpClient: MockClient(
           (_) async => _jsonResponse({
-            'success': false,
             'message': 'Identifiants incorrects.',
           }, statusCode: 401),
         ),
@@ -85,21 +113,51 @@ void main() {
       expect(tokenStore.token, isNull);
     });
 
-    test('rejects non-admin users without storing their token', () async {
+    test(
+      'rejects unknown /auth/me roles and removes the saved token',
+      () async {
+        final tokenStore = MemoryTokenStore();
+        final apiClient = ApiClient(
+          httpClient: MockClient((request) async {
+            if (request.method == 'POST') {
+              return _jsonResponse(makeTestLoginResponse());
+            }
+            return _jsonResponse(makeTestProfile('PARENT'));
+          }),
+          tokenProvider: tokenStore.readToken,
+        );
+        addTearDown(apiClient.close);
+        final repository = AuthRepository(
+          apiClient: apiClient,
+          tokenStore: tokenStore,
+        );
+
+        await expectLater(
+          repository.login('admin', 'secret'),
+          throwsA(
+            isA<UnsupportedUserRoleException>().having(
+              (error) => error.message,
+              'message',
+              contains('PARENT'),
+            ),
+          ),
+        );
+        expect(tokenStore.token, isNull);
+      },
+    );
+
+    test('removes the token when profile loading fails after login', () async {
       final tokenStore = MemoryTokenStore();
       final apiClient = ApiClient(
-        httpClient: MockClient(
-          (_) async => _jsonResponse({
-            'success': true,
-            'idUser': 8,
-            'username': 'prof',
-            'nomComplet': 'Professeur',
-            'role': 'PROFESSEUR',
-            'accessToken': 'header.payload.signature',
-            'tokenType': 'Bearer',
-            'expiresIn': 1800,
-          }),
-        ),
+        httpClient: MockClient((request) async {
+          if (request.method == 'POST') {
+            return _jsonResponse(makeTestLoginResponse());
+          }
+          return _jsonResponse({
+            'message': 'Session invalide.',
+          }, statusCode: 401);
+        }),
+        tokenProvider: tokenStore.readToken,
       );
       addTearDown(apiClient.close);
       final repository = AuthRepository(
@@ -108,8 +166,8 @@ void main() {
       );
 
       await expectLater(
-        repository.login('prof', 'secret'),
-        throwsA(isA<ApiForbiddenException>()),
+        repository.login('admin', 'secret'),
+        throwsA(isA<ApiUnauthorizedException>()),
       );
       expect(tokenStore.token, isNull);
     });
@@ -118,15 +176,7 @@ void main() {
       final tokenStore = MemoryTokenStore();
       final apiClient = ApiClient(
         httpClient: MockClient(
-          (_) async => _jsonResponse({
-            'success': true,
-            'idUser': 7,
-            'username': 'admin',
-            'nomComplet': 'Administrateur',
-            'role': 'ADMIN',
-            'tokenType': 'Bearer',
-            'expiresIn': 1800,
-          }),
+          (_) async => _jsonResponse({'success': true, 'role': 'ADMIN'}),
         ),
       );
       addTearDown(apiClient.close);
@@ -144,14 +194,34 @@ void main() {
   });
 
   group('AuthRepository.restoreSession', () {
-    test(
-      'returns null without making a request when no token exists',
-      () async {
-        final tokenStore = MemoryTokenStore();
+    test('returns null without a request when no token exists', () async {
+      final tokenStore = MemoryTokenStore();
+      final apiClient = ApiClient(
+        httpClient: MockClient((_) async {
+          fail('Aucun appel réseau n’est attendu sans token.');
+        }),
+      );
+      addTearDown(apiClient.close);
+      final repository = AuthRepository(
+        apiClient: apiClient,
+        tokenStore: tokenStore,
+      );
+
+      expect(await repository.restoreSession(), isNull);
+    });
+
+    for (final role in ['ADMIN', 'PROFESSEUR', 'STUDENT']) {
+      test('restores a $role session from GET /auth/me', () async {
+        const token = 'stored.jwt';
+        final tokenStore = MemoryTokenStore(token);
         final apiClient = ApiClient(
-          httpClient: MockClient((_) async {
-            fail('Aucun appel réseau n’est attendu sans token.');
+          httpClient: MockClient((request) async {
+            expect(request.method, 'GET');
+            expect(request.url.path, '/auth/me');
+            expect(request.headers['Authorization'], 'Bearer $token');
+            return _jsonResponse(makeTestProfile(role));
           }),
+          tokenProvider: tokenStore.readToken,
         );
         addTearDown(apiClient.close);
         final repository = AuthRepository(
@@ -159,87 +229,44 @@ void main() {
           tokenStore: tokenStore,
         );
 
-        expect(await repository.restoreSession(), isNull);
-      },
-    );
+        final user = await repository.restoreSession();
 
-    test('discards malformed or expired tokens without a request', () async {
-      final tokenStore = MemoryTokenStore(
-        makeTestJwt(
-          expiresAt: DateTime.now().millisecondsSinceEpoch ~/ 1000 - 1,
-        ),
+        expect(user?.role, role);
+        expect(user?.accessToken, token);
+        expect(tokenStore.token, token);
+      });
+    }
+
+    for (final statusCode in [401, 403]) {
+      test(
+        'clears a token rejected by /auth/me with HTTP $statusCode',
+        () async {
+          final tokenStore = MemoryTokenStore('invalid.jwt');
+          final apiClient = ApiClient(
+            httpClient: MockClient(
+              (_) async => _jsonResponse({
+                'message': 'Session invalide.',
+              }, statusCode: statusCode),
+            ),
+            tokenProvider: tokenStore.readToken,
+          );
+          addTearDown(apiClient.close);
+          final repository = AuthRepository(
+            apiClient: apiClient,
+            tokenStore: tokenStore,
+          );
+
+          expect(await repository.restoreSession(), isNull);
+          expect(tokenStore.token, isNull);
+        },
       );
-      final apiClient = ApiClient(
-        httpClient: MockClient((_) async {
-          fail('Un token expiré ne doit pas être envoyé.');
-        }),
-      );
-      addTearDown(apiClient.close);
-      final repository = AuthRepository(
-        apiClient: apiClient,
-        tokenStore: tokenStore,
-      );
+    }
 
-      expect(await repository.restoreSession(), isNull);
-      expect(tokenStore.token, isNull);
-      expect(tokenStore.deleteCount, 1);
-    });
-
-    test('discards a token that is not a JWT', () async {
-      final tokenStore = MemoryTokenStore('not-a-jwt');
-      final apiClient = ApiClient(
-        httpClient: MockClient((_) async {
-          fail('Un token mal formé ne doit pas être envoyé.');
-        }),
-      );
-      addTearDown(apiClient.close);
-      final repository = AuthRepository(
-        apiClient: apiClient,
-        tokenStore: tokenStore,
-      );
-
-      expect(await repository.restoreSession(), isNull);
-      expect(tokenStore.token, isNull);
-      expect(tokenStore.deleteCount, 1);
-    });
-
-    test('remotely validates and restores an unexpired ADMIN token', () async {
-      final token = makeTestJwt(username: 'admin', userId: 7);
-      final tokenStore = MemoryTokenStore(token);
-      final apiClient = ApiClient(
-        httpClient: MockClient((request) async {
-          expect(request.method, 'GET');
-          expect(request.url.path, '/students/stats');
-          expect(request.headers['Authorization'], 'Bearer $token');
-          return _jsonResponse({
-            'totalEtudiants': 3,
-            'nombreAdmis': 2,
-            'tauxReussitePourcent': 66.67,
-            'moyenneGenerale': 12.5,
-          });
-        }),
-        tokenProvider: tokenStore.readToken,
-      );
-      addTearDown(apiClient.close);
-      final repository = AuthRepository(
-        apiClient: apiClient,
-        tokenStore: tokenStore,
-      );
-
-      final user = await repository.restoreSession();
-
-      expect(user?.idUser, 7);
-      expect(user?.username, 'admin');
-      expect(user?.role, 'ADMIN');
-      expect(tokenStore.deleteCount, 0);
-    });
-
-    test('clears a token rejected by the backend with HTTP 401', () async {
-      final tokenStore = MemoryTokenStore(makeTestJwt());
+    test('clears tokens for unsupported roles', () async {
+      final tokenStore = MemoryTokenStore('stored.jwt');
       final apiClient = ApiClient(
         httpClient: MockClient(
-          (_) async =>
-              _jsonResponse({'message': 'Token invalide.'}, statusCode: 401),
+          (_) async => _jsonResponse(makeTestProfile('PARENT')),
         ),
         tokenProvider: tokenStore.readToken,
       );
@@ -249,14 +276,40 @@ void main() {
         tokenStore: tokenStore,
       );
 
-      expect(await repository.restoreSession(), isNull);
+      await expectLater(
+        repository.restoreSession(),
+        throwsA(isA<UnsupportedUserRoleException>()),
+      );
       expect(tokenStore.token, isNull);
-      expect(tokenStore.deleteCount, 1);
     });
+
+    test(
+      'keeps the token when session validation is temporarily unavailable',
+      () async {
+        final tokenStore = MemoryTokenStore('stored.jwt');
+        final apiClient = ApiClient(
+          httpClient: MockClient(
+            (_) => Future<http.Response>.error(http.ClientException('offline')),
+          ),
+          tokenProvider: tokenStore.readToken,
+        );
+        addTearDown(apiClient.close);
+        final repository = AuthRepository(
+          apiClient: apiClient,
+          tokenStore: tokenStore,
+        );
+
+        await expectLater(
+          repository.restoreSession(),
+          throwsA(isA<ApiNetworkException>()),
+        );
+        expect(tokenStore.token, 'stored.jwt');
+      },
+    );
   });
 
   test('logout removes the stored token', () async {
-    final tokenStore = MemoryTokenStore('header.payload.signature');
+    final tokenStore = MemoryTokenStore('stored.jwt');
     final apiClient = ApiClient(
       httpClient: MockClient((_) async => _jsonResponse({})),
     );

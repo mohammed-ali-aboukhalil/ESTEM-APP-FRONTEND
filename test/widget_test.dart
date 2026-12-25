@@ -36,7 +36,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Verify that the login screen is displayed.
-    expect(find.text("Espace Administration"), findsOneWidget);
+    expect(find.text("Espace ESTEM"), findsOneWidget);
     expect(find.text("SE CONNECTER"), findsOneWidget);
   });
 

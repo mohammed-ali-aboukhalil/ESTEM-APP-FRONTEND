@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/network/api_exceptions.dart';
 import '../data/auth_repository.dart';
-import '../models/auth_user.dart';
+import '../models/user_session.dart';
 
 enum AuthStatus {
   restoring,
@@ -17,18 +17,18 @@ class AuthController extends ChangeNotifier {
   final AuthRepository repository;
 
   AuthStatus _status = AuthStatus.restoring;
-  AuthUser? _admin;
+  UserSession? _userSession;
   String? _errorMessage;
   bool _isLoading = false;
   Future<void>? _initialization;
   Future<void>? _logoutOperation;
 
   AuthStatus get status => _status;
-  AuthUser? get admin => _admin;
+  UserSession? get userSession => _userSession;
   String? get errorMessage => _errorMessage;
   bool get isLoading => _isLoading;
   bool get isAuthenticated =>
-      _status == AuthStatus.authenticated && _admin?.role == 'ADMIN';
+      _status == AuthStatus.authenticated && _userSession != null;
 
   Future<void> initialize() {
     _initialization ??= _restoreSession();
@@ -48,11 +48,11 @@ class AuthController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      _admin = await repository.login(username, password);
+      _userSession = await repository.login(username, password);
       _status = AuthStatus.authenticated;
       return true;
     } on ApiException catch (error) {
-      _admin = null;
+      _userSession = null;
       _status = AuthStatus.unauthenticated;
       _errorMessage = error.message;
       return false;
@@ -66,7 +66,7 @@ class AuthController extends ChangeNotifier {
     final activeLogout = _logoutOperation;
     if (activeLogout != null) return activeLogout;
 
-    _admin = null;
+    _userSession = null;
     _status = AuthStatus.unauthenticated;
     _errorMessage = reason;
     notifyListeners();
@@ -90,12 +90,16 @@ class AuthController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      _admin = await repository.restoreSession();
-      _status = _admin == null
+      _userSession = await repository.restoreSession();
+      _status = _userSession == null
           ? AuthStatus.unauthenticated
           : AuthStatus.authenticated;
+    } on UnsupportedUserRoleException catch (error) {
+      _userSession = null;
+      _status = AuthStatus.unauthenticated;
+      _errorMessage = error.message;
     } on ApiException catch (error) {
-      _admin = null;
+      _userSession = null;
       _status = AuthStatus.restoreUnavailable;
       _errorMessage = error.message;
     } finally {

@@ -65,8 +65,13 @@ abstract final class NoteFormValidator {
 
   static String? matchingFiliere(Student? student, ModuleItem? module) {
     if (student == null || module == null) return null;
-    final studentFiliereId = student.filiere?.idFiliere;
-    final moduleFiliereId = module.idFiliere;
+    return matchingFiliereIds(student.filiere?.idFiliere, module.idFiliere);
+  }
+
+  static String? matchingFiliereIds(
+    int? studentFiliereId,
+    int? moduleFiliereId,
+  ) {
     if (studentFiliereId == null || moduleFiliereId == null) {
       return 'La filière de l’étudiant ou du module est indisponible.';
     }

@@ -9,4 +9,12 @@ abstract final class ApiConstants {
 
 abstract final class ApiEndpoints {
   static const login = '/auth/login';
+  static const currentUser = '/auth/me';
+  static const professorModules = '/professeurs/me/modules';
+  static const professorStudents = '/professeurs/me/etudiants';
+  static const professorNotes = '/notes/mine';
+  static const studentModules = '/students/me/modules';
+  static const studentNotes = '/students/me/notes';
+  static const studentAverage = '/students/me/moyenne';
+  static const studentRanking = '/students/me/classement';
 }
