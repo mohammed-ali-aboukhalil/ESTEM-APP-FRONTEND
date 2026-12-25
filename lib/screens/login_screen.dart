@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
 import '../app/routes.dart';
-import '../services/api_service.dart';
+import '../features/auth/presentation/auth_controller.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -16,41 +17,19 @@ class _LoginScreenState extends State<LoginScreen> {
   final _userCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
 
-  bool _isLoading = false;
   bool _obscurePassword = true;
-  String? _errorMsg;
 
   Future<void> _handleLogin() async {
     if (!_formKey.currentState!.validate()) return;
 
-    setState(() {
-      _isLoading = true;
-      _errorMsg = null;
-    });
+    final success = await context.read<AuthController>().login(
+      _userCtrl.text.trim(),
+      _passCtrl.text,
+    );
+    if (!mounted || !success) return;
 
-    try {
-      final adminData = await ApiService.loginAdmin(
-        _userCtrl.text.trim(),
-        _passCtrl.text,
-      );
-
-      if (!mounted) return;
-
-      context.go(
-        AppRoutes.dashboard,
-        extra: adminData["nomComplet"]?.toString() ?? "Administrateur",
-      );
-    } catch (e) {
-      if (!mounted) return;
-
-      setState(() {
-        _errorMsg = e.toString().replaceFirst("Exception: ", "");
-      });
-    } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
-    }
+    _passCtrl.clear();
+    context.go(AppRoutes.dashboard);
   }
 
   @override
@@ -62,6 +41,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final authController = context.watch<AuthController>();
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: Center(
@@ -144,10 +124,10 @@ class _LoginScreenState extends State<LoginScreen> {
                       onFieldSubmitted: (_) => _handleLogin(),
                     ),
 
-                    if (_errorMsg != null) ...[
+                    if (authController.errorMessage != null) ...[
                       const SizedBox(height: 12),
                       Text(
-                        _errorMsg!,
+                        authController.errorMessage!,
                         textAlign: TextAlign.center,
                         style: const TextStyle(color: Colors.red),
                       ),
@@ -159,9 +139,11 @@ class _LoginScreenState extends State<LoginScreen> {
                       width: double.infinity,
                       height: 48,
                       child: ElevatedButton(
-                        onPressed: _isLoading ? null : _handleLogin,
+                        onPressed: authController.isLoading
+                            ? null
+                            : _handleLogin,
                         style: ElevatedButton.styleFrom(),
-                        child: _isLoading
+                        child: authController.isLoading
                             ? const CircularProgressIndicator(
                                 color: Colors.white,
                               )

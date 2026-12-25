@@ -7,15 +7,33 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/testing.dart';
 
 import 'package:estem_admin_app/app/routes.dart';
 import 'package:estem_admin_app/app/widgets/authenticated_shell.dart';
+import 'package:estem_admin_app/core/network/api_client.dart';
+import 'package:estem_admin_app/features/auth/data/auth_repository.dart';
+import 'package:estem_admin_app/features/auth/presentation/auth_controller.dart';
 import 'package:estem_admin_app/main.dart';
+
+import 'helpers/auth_test_helpers.dart';
 
 void main() {
   testWidgets('App initialization test', (WidgetTester tester) async {
     // Build our app and trigger a frame.
-    await tester.pumpWidget(const EstemAdminApp());
+    final tokenStore = MemoryTokenStore();
+    final apiClient = ApiClient(
+      httpClient: MockClient((_) async {
+        fail('Aucun appel API ne doit être effectué sans session.');
+      }),
+    );
+    addTearDown(apiClient.close);
+    final controller = AuthController(
+      repository: AuthRepository(apiClient: apiClient, tokenStore: tokenStore),
+    );
+    await controller.initialize();
+    await tester.pumpWidget(EstemAdminApp(authController: controller));
+    await tester.pumpAndSettle();
 
     // Verify that the login screen is displayed.
     expect(find.text("Espace Administration"), findsOneWidget);

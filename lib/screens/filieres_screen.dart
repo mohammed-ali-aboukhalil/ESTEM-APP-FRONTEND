@@ -1,6 +1,15 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
 
-import '../services/api_service.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../core/network/api_exceptions.dart';
+import '../core/widgets/api_error_view.dart';
+import '../core/widgets/empty_state.dart';
+import '../features/filieres/presentation/filiere_controller.dart';
+import '../features/filieres/presentation/filiere_details_sheet.dart';
+import '../features/filieres/presentation/filiere_form_sheet.dart';
+import '../features/students/models/filiere.dart';
 
 class FilieresScreen extends StatefulWidget {
   const FilieresScreen({super.key});
@@ -10,160 +19,263 @@ class FilieresScreen extends StatefulWidget {
 }
 
 class _FilieresScreenState extends State<FilieresScreen> {
-  List<dynamic> filieres = [];
-  bool loading = true;
-
   @override
   void initState() {
     super.initState();
-    _loadData();
-  }
-
-  Future<void> _loadData() async {
-    setState(() => loading = true);
-    filieres = await ApiService.getList("/filieres");
-    setState(() => loading = false);
-  }
-
-  Future<void> _showClassement(int idFiliere, String nomFiliere) async {
-    final classement = await ApiService.getList(
-      "/filieres/$idFiliere/classement",
-    );
-    if (!mounted) return;
-    showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: Text("Classement - $nomFiliere"),
-        content: classement.isEmpty
-            ? const Text("Aucun étudiant dans cette filière.")
-            : Column(
-                mainAxisSize: MainAxisSize.min,
-                children: classement
-                    .map(
-                      (c) => ListTile(
-                        leading: CircleAvatar(child: Text("#${c['rang']}")),
-                        title: Text("${c['nomComplet']}"),
-                        trailing: Text(
-                          "${c['moyenne']}/20",
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                    )
-                    .toList(),
-              ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text("Fermer"),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _openForm({Map<String, dynamic>? filiere}) {
-    final codeCtrl = TextEditingController(text: filiere?["codeFiliere"] ?? "");
-    final nomCtrl = TextEditingController(text: filiere?["nomFiliere"] ?? "");
-
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(filiere == null ? "Ajouter une filière" : "Modifier"),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: codeCtrl,
-              decoration: const InputDecoration(labelText: "Code (ex: SDDI)"),
-            ),
-            TextField(
-              controller: nomCtrl,
-              decoration: const InputDecoration(labelText: "Nom complet"),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text("Annuler"),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              final body = {
-                "codeFiliere": codeCtrl.text,
-                "nomFiliere": nomCtrl.text,
-              };
-              if (filiere == null) {
-                await ApiService.postItem("/filieres", body);
-              } else {
-                await ApiService.putItem(
-                  "/filieres/${filiere['idFiliere']}",
-                  body,
-                );
-              }
-              if (!mounted) return;
-              Navigator.pop(ctx);
-              _loadData();
-            },
-            child: const Text("Enregistrer"),
-          ),
-        ],
-      ),
-    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(context.read<FiliereController>().load());
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text("Gestion des Filières")),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _openForm(),
-        child: const Icon(Icons.add),
-      ),
-      body: loading
-          ? const Center(child: CircularProgressIndicator())
-          : ListView.builder(
-              itemCount: filieres.length,
-              itemBuilder: (_, i) {
-                final f = filieres[i];
-                return Card(
-                  margin: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  child: ListTile(
-                    title: Text("${f['codeFiliere']} - ${f['nomFiliere']}"),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          icon: const Icon(
-                            Icons.leaderboard,
-                            color: Colors.amber,
-                          ),
-                          tooltip: "Classement",
-                          onPressed: () =>
-                              _showClassement(f["idFiliere"], f["codeFiliere"]),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.edit, color: Colors.blue),
-                          onPressed: () => _openForm(filiere: f),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.delete, color: Colors.red),
-                          onPressed: () async {
-                            await ApiService.deleteItem(
-                              "/filieres/${f['idFiliere']}",
-                            );
-                            _loadData();
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
+    return Consumer<FiliereController>(
+      builder: (context, controller, _) => Scaffold(
+        appBar: AppBar(
+          title: const Text('Filières'),
+          actions: [
+            IconButton(
+              onPressed: controller.isLoading
+                  ? null
+                  : () => unawaited(controller.refresh()),
+              tooltip: 'Actualiser',
+              icon: const Icon(Icons.refresh),
             ),
+          ],
+        ),
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed: () => _openForm(context, controller),
+          icon: const Icon(Icons.add),
+          label: const Text('Ajouter'),
+        ),
+        body: _body(controller),
+      ),
     );
   }
+
+  Widget _body(FiliereController controller) {
+    if (controller.isLoading && controller.filieres.isEmpty) {
+      return const Center(
+        child: CircularProgressIndicator(
+          semanticsLabel: 'Chargement des filières',
+        ),
+      );
+    }
+    if (controller.errorMessage != null && controller.filieres.isEmpty) {
+      return ApiErrorView(
+        message: controller.errorMessage!,
+        onRetry: () => unawaited(controller.refresh()),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: controller.refresh,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(top: 8, bottom: 96),
+        children: [
+          if (controller.isLoading && controller.filieres.isNotEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16),
+              child: LinearProgressIndicator(),
+            ),
+          if (controller.errorMessage != null && controller.filieres.isNotEmpty)
+            _refreshError(controller),
+          if (controller.filieres.isEmpty)
+            const SizedBox(
+              height: 240,
+              child: EmptyState(
+                message: 'Aucune filière disponible.',
+                icon: Icons.account_tree_outlined,
+              ),
+            )
+          else
+            for (final filiere in controller.filieres)
+              _filiereCard(context, controller, filiere),
+        ],
+      ),
+    );
+  }
+
+  Widget _refreshError(FiliereController controller) {
+    return Card(
+      color: Theme.of(context).colorScheme.errorContainer,
+      margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            Expanded(child: Text(controller.errorMessage!)),
+            TextButton(
+              onPressed: () => unawaited(controller.refresh()),
+              child: const Text('Réessayer'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _filiereCard(
+    BuildContext context,
+    FiliereController controller,
+    Filiere filiere,
+  ) {
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      child: ListTile(
+        onTap: () => _openDetails(context, controller, filiere),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+        leading: CircleAvatar(
+          backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+          foregroundColor: Theme.of(context).colorScheme.onPrimaryContainer,
+          child: const Icon(Icons.account_tree_outlined),
+        ),
+        title: Text(
+          filiere.codeFiliere,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+        subtitle: Text(
+          'ID ${filiere.idFiliere} • ${filiere.nomFiliere}',
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              tooltip: 'Voir le classement',
+              onPressed: () => _openDetails(context, controller, filiere),
+              icon: const Icon(Icons.leaderboard_outlined),
+            ),
+            PopupMenuButton<_FiliereAction>(
+              tooltip: 'Actions filière',
+              onSelected: (action) {
+                switch (action) {
+                  case _FiliereAction.edit:
+                    _openForm(context, controller, filiere: filiere);
+                    break;
+                  case _FiliereAction.delete:
+                    _confirmDelete(context, controller, filiere);
+                    break;
+                }
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                  value: _FiliereAction.edit,
+                  child: ListTile(
+                    leading: Icon(Icons.edit_outlined),
+                    title: Text('Modifier'),
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ),
+                PopupMenuItem(
+                  value: _FiliereAction.delete,
+                  child: ListTile(
+                    leading: Icon(Icons.delete_outline),
+                    title: Text('Supprimer'),
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openForm(
+    BuildContext context,
+    FiliereController controller, {
+    Filiere? filiere,
+  }) async {
+    final savedFiliere = await showFiliereFormSheet(
+      context,
+      filiere: filiere,
+      existingFilieres: controller.filieres,
+    );
+    if (!mounted || !context.mounted || savedFiliere == null) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          filiere == null
+              ? 'Filière ajoutée avec succès.'
+              : 'Filière modifiée avec succès.',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openDetails(
+    BuildContext context,
+    FiliereController controller,
+    Filiere filiere,
+  ) {
+    return showFiliereDetailsSheet(
+      context,
+      filiere: filiere,
+      controller: controller,
+    );
+  }
+
+  Future<void> _confirmDelete(
+    BuildContext context,
+    FiliereController controller,
+    Filiere filiere,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Supprimer cette filière ?'),
+        content: Text(
+          'Voulez-vous vraiment supprimer ${filiere.codeFiliere} — '
+          '${filiere.nomFiliere} ?\n\n'
+          'Le serveur refusera la suppression si des étudiants ou des modules '
+          'sont encore associés.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Supprimer'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+
+    try {
+      await controller.deleteFiliere(filiere.idFiliere);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Filière supprimée avec succès.')),
+        );
+      }
+    } on ApiConflictException catch (error) {
+      if (!context.mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Suppression impossible'),
+          content: Text(error.message),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
+    } on ApiException catch (error) {
+      if (context.mounted) showApiException(context, error);
+    }
+  }
 }
+
+enum _FiliereAction { edit, delete }

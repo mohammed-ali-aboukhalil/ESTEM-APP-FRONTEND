@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
-import '../../services/api_service.dart';
+import '../../features/auth/presentation/auth_controller.dart';
 import '../routes.dart';
 
 class AuthenticatedShell extends StatelessWidget {
@@ -54,9 +55,10 @@ class AuthenticatedShell extends StatelessWidget {
             _MoreMenuItem(
               icon: Icons.logout,
               label: 'Déconnexion',
-              onTap: () {
+              onTap: () async {
                 Navigator.pop(sheetContext);
-                ApiService.logout();
+                await context.read<AuthController>().logout();
+                if (!context.mounted) return;
                 context.go(AppRoutes.login);
               },
             ),
