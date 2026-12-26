@@ -194,6 +194,7 @@ class _FilieresScreenState extends State<FilieresScreen> {
   }) async {
     final savedFiliere = await showFiliereFormSheet(
       context,
+      controller: controller,
       filiere: filiere,
       existingFilieres: controller.filieres,
     );

@@ -11,6 +11,7 @@ import 'module_form_validator.dart';
 
 Future<ModuleItem?> showModuleFormSheet(
   BuildContext context, {
+  required ModuleController controller,
   ModuleItem? module,
   required List<Filiere> filieres,
   required List<Professeur> professeurs,
@@ -20,10 +21,13 @@ Future<ModuleItem?> showModuleFormSheet(
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
-    builder: (_) => ModuleFormSheet(
-      module: module,
-      filieres: filieres,
-      professeurs: professeurs,
+    builder: (_) => ChangeNotifierProvider.value(
+      value: controller,
+      child: ModuleFormSheet(
+        module: module,
+        filieres: filieres,
+        professeurs: professeurs,
+      ),
     ),
   );
 }

@@ -262,6 +262,7 @@ class _ModulesScreenState extends State<ModulesScreen> {
   }) async {
     final savedModule = await showModuleFormSheet(
       context,
+      controller: controller,
       module: module,
       filieres: controller.filieres,
       professeurs: controller.professeurs,

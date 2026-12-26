@@ -20,13 +20,30 @@ class ModuleItem {
   final String? nomProfesseur;
 
   factory ModuleItem.fromJson(Map<String, dynamic> json) {
-    final idModule = json['idModule'];
-    final nomModule = json['nomModule'];
+    final idModule = json['idModule'] ?? json['id'];
+    final nomModule = json['nomModule'] ?? json['nom'];
     final coefficient = json['coefficient'];
-    final idFiliere = json['idFiliere'];
-    final nomFiliere = json['nomFiliere'];
-    final idProfesseur = json['idProfesseur'];
-    final nomProfesseur = json['nomProfesseur'];
+
+    final filiereObj = json['filiere'];
+    final idFiliere =
+        json['idFiliere'] ??
+        (filiereObj is Map ? filiereObj['idFiliere'] : null);
+    final nomFiliere =
+        json['nomFiliere'] ??
+        (filiereObj is Map ? filiereObj['nomFiliere'] : null);
+
+    final profObj = json['professeur'];
+    final idProfesseur =
+        json['idProfesseur'] ??
+        (profObj is Map ? profObj['idProfesseur'] : null);
+    final nomProfesseur =
+        json['nomProfesseur'] ??
+        (profObj is Map
+            ? (profObj['nom'] != null
+                ? '${profObj['prenom'] ?? ''} ${profObj['nom']}'.trim()
+                : profObj['nomProfesseur'])
+            : null);
+
     if (idModule is! int ||
         nomModule is! String ||
         coefficient is! num ||

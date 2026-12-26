@@ -11,6 +11,7 @@ import 'note_form_validator.dart';
 
 Future<NoteItem?> showNoteFormSheet(
   BuildContext context, {
+  required NoteController controller,
   NoteItem? note,
   required List<Student> students,
   required List<ModuleItem> modules,
@@ -20,8 +21,10 @@ Future<NoteItem?> showNoteFormSheet(
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
-    builder: (_) =>
-        NoteFormSheet(note: note, students: students, modules: modules),
+    builder: (_) => ChangeNotifierProvider.value(
+      value: controller,
+      child: NoteFormSheet(note: note, students: students, modules: modules),
+    ),
   );
 }
 

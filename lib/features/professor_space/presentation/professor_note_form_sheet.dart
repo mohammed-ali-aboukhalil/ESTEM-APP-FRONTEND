@@ -11,6 +11,7 @@ import 'professor_workspace_controller.dart';
 
 Future<NoteItem?> showProfessorNoteFormSheet(
   BuildContext context, {
+  required ProfessorWorkspaceController controller,
   required List<ProfessorStudent> students,
   required List<ModuleItem> modules,
   NoteItem? note,
@@ -20,10 +21,13 @@ Future<NoteItem?> showProfessorNoteFormSheet(
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
-    builder: (_) => ProfessorNoteFormSheet(
-      students: students,
-      modules: modules,
-      note: note,
+    builder: (_) => ChangeNotifierProvider.value(
+      value: controller,
+      child: ProfessorNoteFormSheet(
+        students: students,
+        modules: modules,
+        note: note,
+      ),
     ),
   );
 }

@@ -293,6 +293,7 @@ class _NotesScreenState extends State<NotesScreen> {
   }) async {
     final savedNote = await showNoteFormSheet(
       context,
+      controller: controller,
       note: note,
       students: controller.students,
       modules: controller.modules,

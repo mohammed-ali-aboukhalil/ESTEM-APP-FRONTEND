@@ -22,20 +22,19 @@ class Professeur {
   String get fullName => '$prenom $nom';
 
   factory Professeur.fromJson(Map<String, dynamic> json) {
-    final id = json['idProfesseur'];
+    final id = json['idProfesseur'] ?? json['id'];
     final username = json['username'];
-    final nom = json['nom'];
-    final prenom = json['prenom'];
-    final email = json['email'];
+    final nom = json['nom'] ?? json['lastNameProfesseur'];
+    final prenom = json['prenom'] ?? json['firstNameProfesseur'];
+    final email = json['email'] ?? json['emailProfesseur'];
     final specialite = json['specialite'];
-    final role = json['role'];
+    final role = (json['role'] as String?) ?? 'PROFESSEUR';
     if (id is! int ||
         username is! String ||
         nom is! String ||
         prenom is! String ||
         email is! String ||
-        (specialite != null && specialite is! String) ||
-        role is! String) {
+        (specialite != null && specialite is! String)) {
       throw const ApiFormatException(
         'Les données du professeur ne correspondent pas au format attendu.',
       );

@@ -288,6 +288,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
   }) async {
     final savedStudent = await showStudentFormSheet(
       context,
+      controller: controller,
       student: student,
       filieres: controller.filieres,
     );

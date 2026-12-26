@@ -10,6 +10,7 @@ import 'student_form_validator.dart';
 
 Future<Student?> showStudentFormSheet(
   BuildContext context, {
+  required StudentController controller,
   Student? student,
   required List<Filiere> filieres,
 }) {
@@ -18,7 +19,10 @@ Future<Student?> showStudentFormSheet(
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
-    builder: (_) => StudentFormSheet(student: student, filieres: filieres),
+    builder: (_) => ChangeNotifierProvider.value(
+      value: controller,
+      child: StudentFormSheet(student: student, filieres: filieres),
+    ),
   );
 }
 

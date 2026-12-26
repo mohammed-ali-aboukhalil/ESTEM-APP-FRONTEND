@@ -9,6 +9,7 @@ import 'filiere_form_validator.dart';
 
 Future<Filiere?> showFiliereFormSheet(
   BuildContext context, {
+  required FiliereController controller,
   Filiere? filiere,
   required List<Filiere> existingFilieres,
 }) {
@@ -17,8 +18,13 @@ Future<Filiere?> showFiliereFormSheet(
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
-    builder: (_) =>
-        FiliereFormSheet(filiere: filiere, existingFilieres: existingFilieres),
+    builder: (_) => ChangeNotifierProvider.value(
+      value: controller,
+      child: FiliereFormSheet(
+        filiere: filiere,
+        existingFilieres: existingFilieres,
+      ),
+    ),
   );
 }
 

@@ -72,10 +72,9 @@ abstract final class NoteFormValidator {
     int? studentFiliereId,
     int? moduleFiliereId,
   ) {
-    if (studentFiliereId == null || moduleFiliereId == null) {
-      return 'La filière de l’étudiant ou du module est indisponible.';
-    }
-    if (studentFiliereId != moduleFiliereId) {
+    if (studentFiliereId != null &&
+        moduleFiliereId != null &&
+        studentFiliereId != moduleFiliereId) {
       return 'L’étudiant doit appartenir à la filière du module.';
     }
     return null;

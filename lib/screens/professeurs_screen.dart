@@ -51,7 +51,7 @@ class _ProfesseursScreenState extends State<ProfesseursScreen> {
           ],
         ),
         floatingActionButton: FloatingActionButton.extended(
-          onPressed: () => _openForm(context),
+          onPressed: () => _openForm(context, controller),
           icon: const Icon(Icons.person_add_alt_1),
           label: const Text('Ajouter'),
         ),
@@ -213,7 +213,7 @@ class _ProfesseursScreenState extends State<ProfesseursScreen> {
           onSelected: (action) {
             switch (action) {
               case _ProfesseurAction.edit:
-                _openForm(context, professeur: professeur);
+                _openForm(context, controller, professeur: professeur);
                 break;
               case _ProfesseurAction.delete:
                 _confirmDelete(context, controller, professeur);
@@ -243,9 +243,14 @@ class _ProfesseursScreenState extends State<ProfesseursScreen> {
     );
   }
 
-  Future<void> _openForm(BuildContext context, {Professeur? professeur}) async {
+  Future<void> _openForm(
+    BuildContext context,
+    ProfesseurController controller, {
+    Professeur? professeur,
+  }) async {
     final savedProfesseur = await showProfesseurFormSheet(
       context,
+      controller: controller,
       professeur: professeur,
     );
     if (!mounted || !context.mounted || savedProfesseur == null) return;

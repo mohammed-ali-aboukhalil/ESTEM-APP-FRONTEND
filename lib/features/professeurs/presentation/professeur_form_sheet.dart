@@ -9,6 +9,7 @@ import 'professeur_form_validator.dart';
 
 Future<Professeur?> showProfesseurFormSheet(
   BuildContext context, {
+  required ProfesseurController controller,
   Professeur? professeur,
 }) {
   return showModalBottomSheet<Professeur>(
@@ -16,7 +17,10 @@ Future<Professeur?> showProfesseurFormSheet(
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
-    builder: (_) => ProfesseurFormSheet(professeur: professeur),
+    builder: (_) => ChangeNotifierProvider.value(
+      value: controller,
+      child: ProfesseurFormSheet(professeur: professeur),
+    ),
   );
 }
 

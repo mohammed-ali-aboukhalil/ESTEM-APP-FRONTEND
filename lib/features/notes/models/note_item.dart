@@ -20,13 +20,30 @@ class NoteItem {
   final String nomModule;
 
   factory NoteItem.fromJson(Map<String, dynamic> json) {
-    final idNote = json['idNote'];
-    final valeur = json['valeur'];
-    final dateExamen = json['dateExamen'];
-    final idStudent = json['idStudent'];
-    final nomCompletStudent = json['nomCompletStudent'];
-    final idModule = json['idModule'];
-    final nomModule = json['nomModule'];
+    final idNote = json['idNote'] ?? json['id'];
+    final valeur = json['valeur'] ?? json['note'];
+    final dateExamen = json['dateExamen'] ?? json['date'];
+
+    final studentObj = json['student'] ?? json['etudiant'];
+    final idStudent =
+        json['idStudent'] ??
+        (studentObj is Map ? studentObj['idStudent'] : null);
+    final nomCompletStudent =
+        json['nomCompletStudent'] ??
+        (studentObj is Map
+            ? (studentObj['firstNameStudent'] != null
+                ? '${studentObj['firstNameStudent']} ${studentObj['lastNameStudent']}'
+                    .trim()
+                : '${studentObj['prenom'] ?? ''} ${studentObj['nom'] ?? ''}'
+                    .trim())
+            : null);
+
+    final moduleObj = json['module'];
+    final idModule =
+        json['idModule'] ?? (moduleObj is Map ? moduleObj['idModule'] : null);
+    final nomModule =
+        json['nomModule'] ??
+        (moduleObj is Map ? moduleObj['nomModule'] : null);
 
     if (idNote is! int ||
         valeur is! num ||
